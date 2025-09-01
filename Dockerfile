@@ -1,62 +1,58 @@
-FROM alpine:3.18
+FROM alpine:3.22.1
 
 # set version label
-ARG BUILD_DATE="10/7/2024"
-ARG VERSION="0.7.3"
-ARG WEBAPP_VERSION="0.7.3"
+ARG BUILD_DATE
+ARG VERSION
+ARG WEBAPP_VERSION
 
-LABEL org.opencontainers.image.authors="antony@mes.ser.li"
-LABEL org.opencontainers.image.url="https://github.com/netbootxyz/webapp"
-LABEL org.opencontainers.image.title="NetBoot.xyz WebApp"
-LABEL org.opencontainers.image.description="NetBoot.xyz WebApp: A NodeJS helper application for managing local deployments of netboot.xyz"
-LABEL org.opencontainers.image.documentation="https://netboot.xyz/docs/docker"
-LABEL org.opencontainers.image.version="${WEBAPP_VERSION}"
-LABEL org.opencontainers.image.vendor="https://NetBoot.xyz"
-LABEL org.opencontainers.image.licenses="Apache-2.0 license"
-
-RUN apk add --no-cache bash
-SHELL ["/bin/bash", "-e", "-o", "pipefail", "-c"]
+LABEL build_version="netboot.xyz version: ${VERSION} Build-date: ${BUILD_DATE}"
+LABEL maintainer="antonym"
+LABEL org.opencontainers.image.description="netboot.xyz official docker container - Your favorite operating systems in one place. A network-based bootable operating system installer based on iPXE."
 
 RUN \
- apk upgrade --no-cache && \
- apk add --no-cache --virtual=build-dependencies \
-        nodejs npm && \
- echo "**** install runtime packages ****" && \
+ apk update && \
+ apk upgrade && \
  apk add --no-cache \
-        bash \
-        busybox \
-        curl \
-        git \
-        jq \
-        nghttp2-dev \
-        nginx \
-        nodejs \
-        shadow \
-        sudo \
-        supervisor \
-        syslog-ng \
-        tar \
-        tftp-hpa && \
+   bash \
+   busybox \
+   curl \
+   envsubst \
+   git \
+   jq \
+   nghttp2-dev \
+   nginx \
+   nodejs \
+   shadow \
+   sudo \
+   supervisor \
+   syslog-ng \
+   tar \
+   dnsmasq && \
+ apk add --no-cache --virtual=build-dependencies \
+   npm && \
  groupmod -g 1000 users && \
  useradd -u 911 -U -d /config -s /bin/false nbxyz && \
  usermod -G users nbxyz && \
  mkdir /app \
        /config \
-       /defaults
+       /defaults 
 
 COPY . /app
 
 RUN \
- npm install --prefix /app
+ npm install --prefix /app && \
+ apk del --purge build-dependencies && \
+ rm -rf /tmp/*
 
 ENV TFTPD_OPTS=''
+ENV NGINX_PORT='80'
+ENV WEB_APP_PORT='3000'
 
-EXPOSE 69/UDP 80/TCP 3000/TCP 8080/TCP
-VOLUME ["/assets", "/config"]
+EXPOSE 69/udp
+EXPOSE 80
+EXPOSE 3000
 
-COPY root/ /
-CMD ["/start.sh"]
-SHELL ["/bin/bash", "-c"]
+COPY docker-netbootxyz/root/ /
 
 # default command
-ENTRYPOINT ["/start.sh"]
+CMD ["sh","/start.sh"]
